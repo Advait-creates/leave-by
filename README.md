@@ -2,7 +2,9 @@
 
 leave-by is a CLI that answers questions like "What's the latest I can leave to get to campus by 3:10?" using a public BART GTFS snapshot. It is meant to run fully offline in tests, with no API key.
 
-The real query commands are not in this first milestone yet. For now the `leave-by` command supports `--help` and `--version`. A later milestone will add `leave-by fetch` to download a current zip.
+The real query commands are not in this milestone yet. For now the `leave-by` command supports `--help` and `--version`. A later milestone will add `leave-by fetch` to download a current zip.
+
+The package can load a GTFS directory or zip with a small standard-library parser. It reads `stops.txt`, `routes.txt`, `trips.txt`, `stop_times.txt`, `calendar.txt`, and optional `calendar_dates.txt`. Stop lookup accepts a station abbreviation such as `DBRK` or a partial station name such as `berkeley`, and it prefers parent stations over platform stops.
 
 ## Data source
 
