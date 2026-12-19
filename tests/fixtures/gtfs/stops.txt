@@ -1,0 +1,13 @@
+stop_id,stop_code,stop_name,stop_desc,stop_lat,stop_lon,zone_id,stop_url,location_type,parent_station,platform_code
+K30-1,900301,MacArthur,,37.828790,-122.266978,MCAR,,0,MCAR,1
+K30-2,900302,MacArthur,,37.828827,-122.267259,MCAR,,0,MCAR,2
+M16-1,901161,Embarcadero,,37.792789,-122.397080,EMBR,,0,EMBR,1
+M16-2,901162,Embarcadero,,37.792741,-122.397019,EMBR,,0,EMBR,2
+R20-1,904201,Downtown Berkeley,,37.870117,-122.268078,DBRK,,0,DBRK,1
+R20-2,904202,Downtown Berkeley,,37.870113,-122.268166,DBRK,,0,DBRK,2
+R60-1,904601,Richmond,,37.936795,-122.353004,RICH,,0,RICH,1
+R60-2,904602,Richmond,,37.936731,-122.353117,RICH,,0,RICH,2
+MCAR,900309,MacArthur,,37.828803,-122.267105,MCAR,https://www.bart.gov/stations/mcar,1,,
+EMBR,901169,Embarcadero,,37.792762,-122.397037,EMBR,https://www.bart.gov/stations/embr,1,,
+DBRK,904209,Downtown Berkeley,,37.870110,-122.268109,DBRK,https://www.bart.gov/stations/dbrk,1,,
+RICH,904609,Richmond,,37.936758,-122.353047,RICH,https://www.bart.gov/stations/rich,1,,

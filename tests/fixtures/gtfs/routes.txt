@@ -1,0 +1,5 @@
+route_id,route_short_name,route_long_name,route_desc,route_type,route_url,route_color,route_text_color
+3,Orange-N,Berryessa/North San Jose to Richmond,,1,https://www.bart.gov/schedules/bylineresults?route=3,FF9933,000000
+4,Orange-S,Richmond to Berryessa/North San Jose,,1,https://www.bart.gov/schedules/bylineresults?route=4,FF9933,000000
+7,Red-S,Richmond to SF Int'l Airport SFO/Millbrae,,1,https://www.bart.gov/schedules/bylineresults?route=7,FF0000,FFFFFF
+8,Red-N,Millbrae/SF Int'l Airport SFO to Richmond,,1,https://www.bart.gov/schedules/bylineresults?route=8,FF0000,FFFFFF
