@@ -6,6 +6,8 @@ The real query commands are not in this milestone yet. For now the `leave-by` co
 
 The package can load a GTFS directory or zip with a small standard-library parser. It reads `stops.txt`, `routes.txt`, `trips.txt`, `stop_times.txt`, `calendar.txt`, and optional `calendar_dates.txt`. Stop lookup accepts a station abbreviation such as `DBRK` or a partial station name such as `berkeley`, and it prefers parent stations over platform stops.
 
+Timetable helpers live in `leaveby.queries`. `active_service_ids` applies the weekly calendar and `calendar_dates.txt` exceptions. `departures_from` lists trains leaving a station, including its platform stops, after a service-day time. `itineraries_arriving_by` finds direct trips and one-transfer trips that reach a destination by a given time. Query times are seconds since the start of the service day, so values at or after `24:00:00` stay on that same day.
+
 ## Data source
 
 Schedules come from BART's public GTFS feed:
