@@ -1,0 +1,61 @@
+{
+  "arrive_by": "15:20:00",
+  "backup": {
+    "arrival": "15:25:00",
+    "departure": "15:12:00",
+    "destination_arrival": "15:25:00",
+    "leave_by": "15:12:00",
+    "legs": [
+      {
+        "alight": "Richmond",
+        "arrival": "15:25:00",
+        "board": "Downtown Berkeley",
+        "departure": "15:12:00",
+        "headsign": "Richmond",
+        "route": "Red-N",
+        "trip_id": "1965693",
+        "type": "ride"
+      }
+    ],
+    "minutes_late": 5,
+    "transfers": 0
+  },
+  "backup_note": null,
+  "date": "2026-12-21",
+  "dest_walk_min": 0,
+  "destination": {
+    "lat": 37.936758,
+    "lon": -122.353047,
+    "name": "Richmond",
+    "query": "RICH",
+    "stop_id": "RICH"
+  },
+  "leave_by": "15:03:00",
+  "origin": {
+    "lat": 37.87011,
+    "lon": -122.268109,
+    "name": "Downtown Berkeley",
+    "query": "DBRK",
+    "stop_id": "DBRK"
+  },
+  "recommended": {
+    "arrival": "15:17:00",
+    "departure": "15:03:00",
+    "destination_arrival": "15:17:00",
+    "leave_by": "15:03:00",
+    "legs": [
+      {
+        "alight": "Richmond",
+        "arrival": "15:17:00",
+        "board": "Downtown Berkeley",
+        "departure": "15:03:00",
+        "headsign": "Richmond",
+        "route": "Orange-N",
+        "trip_id": "1965394",
+        "type": "ride"
+      }
+    ],
+    "transfers": 0
+  },
+  "walk_min": 0
+}

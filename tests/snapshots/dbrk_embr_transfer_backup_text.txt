@@ -1,0 +1,17 @@
+Leave by 14:44 to reach Embarcadero by 15:10.
+Date: 2026-12-21
+From: Downtown Berkeley (DBRK)
+To: Embarcadero (EMBR)
+
+Recommended itinerary
+  14:44  Depart Downtown Berkeley on Red-S toward SF / SFO Airport / Millbrae
+  15:07  Arrive Embarcadero
+  Arrive at destination 15:07
+
+Backup if you miss this train
+  14:57  Depart Downtown Berkeley on Orange-S toward OAK Airport / Berryessa/North San Jose
+  15:02  Arrive MacArthur
+  15:02  Transfer at MacArthur (8 min)
+  15:10  Depart MacArthur on Red-S toward SF / SFO Airport / Millbrae
+  15:27  Arrive Embarcadero
+  Arrive at destination 15:27 (17 min after 15:10)
