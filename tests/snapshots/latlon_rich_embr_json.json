@@ -1,0 +1,43 @@
+{
+  "arrive_by": "15:30:00",
+  "backup": null,
+  "backup_note": "No later train in this feed.",
+  "date": "2026-12-21",
+  "dest_walk_min": 0,
+  "destination": {
+    "lat": 37.792762,
+    "lon": -122.397037,
+    "name": "Embarcadero",
+    "query": "EMBR",
+    "stop_id": "EMBR"
+  },
+  "leave_by": "14:51:00",
+  "origin": {
+    "distance_m": 0,
+    "lat": 37.936758,
+    "lon": -122.353047,
+    "name": "Richmond",
+    "query": "37.936758,-122.353047",
+    "stop_id": "RICH"
+  },
+  "recommended": {
+    "arrival": "15:27:00",
+    "departure": "14:51:00",
+    "destination_arrival": "15:27:00",
+    "leave_by": "14:51:00",
+    "legs": [
+      {
+        "alight": "Embarcadero",
+        "arrival": "15:27:00",
+        "board": "Richmond",
+        "departure": "14:51:00",
+        "headsign": "SF / SFO Airport / Millbrae",
+        "route": "Red-S",
+        "trip_id": "1965653",
+        "type": "ride"
+      }
+    ],
+    "transfers": 0
+  },
+  "walk_min": 0
+}

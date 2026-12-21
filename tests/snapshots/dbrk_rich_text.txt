@@ -1,0 +1,14 @@
+Leave by 15:03 to reach Richmond by 15:20.
+Date: 2026-12-21
+From: Downtown Berkeley (DBRK)
+To: Richmond (RICH)
+
+Recommended itinerary
+  15:03  Depart Downtown Berkeley on Orange-N toward Richmond
+  15:17  Arrive Richmond
+  Arrive at destination 15:17
+
+Backup if you miss this train
+  15:12  Depart Downtown Berkeley on Red-N toward Richmond
+  15:25  Arrive Richmond
+  Arrive at destination 15:25 (5 min after 15:20)
