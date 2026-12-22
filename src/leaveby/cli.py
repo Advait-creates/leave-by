@@ -3,16 +3,38 @@
 from __future__ import annotations
 
 import os
-from datetime import date, datetime
+from datetime import date, datetime, time
 from pathlib import Path
 
 import typer
 
 from leaveby import __version__
 from leaveby.geo import nearest_station, walk_minutes_for_distance
-from leaveby.gtfs import GtfsError, GtfsLoadError, load_feed, parse_gtfs_time
-from leaveby.output import format_error_json, format_plan_json, format_plan_text
-from leaveby.planner import NoItineraryError, plan_leave_by
+from leaveby.gtfs import (
+    GtfsError,
+    GtfsLoadError,
+    load_feed,
+    lookup_stop,
+    parse_gtfs_time,
+)
+from leaveby.ics import (
+    LOCAL_TZ,
+    CalendarEvent,
+    IcsError,
+    combine_day_and_clock,
+    event_clock_seconds,
+    load_calendar,
+    remaining_events,
+)
+from leaveby.models import Feed
+from leaveby.output import (
+    format_calendar_json,
+    format_calendar_text,
+    format_error_json,
+    format_plan_json,
+    format_plan_text,
+)
+from leaveby.planner import LeaveByPlan, NoItineraryError, plan_leave_by
 
 FEED_ENV_VAR = "LEAVE_BY_FEED"
 DEFAULT_FEED_PATH = "gtfs"
@@ -84,6 +106,26 @@ def main(
         "--json",
         help="Print machine-readable JSON instead of the text summary.",
     ),
+    calendar: str | None = typer.Option(
+        None,
+        "--calendar",
+        help="iCalendar file with class times. Lists remaining leave-by times.",
+    ),
+    from_station: str | None = typer.Option(
+        None,
+        "--from",
+        help="Origin station or lat,lon for calendar mode.",
+    ),
+    to_station: str | None = typer.Option(
+        None,
+        "--to",
+        help="Campus station for calendar mode.",
+    ),
+    now: str | None = typer.Option(
+        None,
+        "--now",
+        help="Clock time as HH:MM for remaining classes. Defaults to now.",
+    ),
     version: bool = typer.Option(
         False,
         "--version",
@@ -99,11 +141,37 @@ def main(
         and arrive_by is None
         and origin_lat is None
         and origin_lon is None
+        and calendar is None
+        and from_station is None
+        and to_station is None
+        and now is None
         and not json_output
     ):
         typer.echo(ctx.get_help())
         raise typer.Exit()
     try:
+        if calendar is not None:
+            _run_calendar(
+                origin=origin,
+                destination=destination,
+                arrive_by=arrive_by,
+                day=day,
+                feed=feed,
+                walk_min=walk_min,
+                dest_walk_min=dest_walk_min,
+                origin_lat=origin_lat,
+                origin_lon=origin_lon,
+                json_output=json_output,
+                calendar=calendar,
+                from_station=from_station,
+                to_station=to_station,
+                now=now,
+            )
+            return
+        if from_station is not None or to_station is not None or now is not None:
+            raise _CliError(
+                "--from, --to, and --now are only used with --calendar."
+            )
         _run_query(
             origin=origin,
             destination=destination,
@@ -147,32 +215,19 @@ def _run_query(
     )
     if arrive_by is None:
         raise _CliError("Missing --arrive-by.")
-    arrive_by_seconds = _parse_clock(arrive_by)
+    arrive_by_seconds = _parse_arrive_by(arrive_by)
     service_day = _parse_day(day)
     if dest_walk_min < 0:
         raise _CliError("--dest-walk-min cannot be negative.")
     if walk_min is not None and walk_min < 0:
         raise _CliError("--walk-min cannot be negative.")
 
-    feed_path = _resolve_feed_path(feed)
-    try:
-        loaded = load_feed(feed_path)
-    except GtfsLoadError as exc:
-        raise _CliError(str(exc)) from exc
-
-    origin_distance_m: float | None = None
-    origin_query = origin_text
-    resolved_walk = 0 if walk_min is None else walk_min
-
-    if coord is not None:
-        lat, lon = coord
-        try:
-            station, origin_distance_m = nearest_station(loaded, lat, lon)
-        except ValueError as exc:
-            raise _CliError(str(exc)) from exc
-        origin_query = station.stop_id
-        if walk_min is None:
-            resolved_walk = walk_minutes_for_distance(origin_distance_m)
+    loaded, origin_query, resolved_walk, origin_distance_m = _load_and_resolve_origin(
+        feed,
+        origin_text,
+        coord,
+        walk_min,
+    )
 
     try:
         plan = plan_leave_by(
@@ -212,6 +267,139 @@ def _run_query(
         ),
         nl=False,
     )
+
+
+def _run_calendar(
+    *,
+    origin: str | None,
+    destination: str | None,
+    arrive_by: str | None,
+    day: str | None,
+    feed: str | None,
+    walk_min: int | None,
+    dest_walk_min: int,
+    origin_lat: float | None,
+    origin_lon: float | None,
+    json_output: bool,
+    calendar: str,
+    from_station: str | None,
+    to_station: str | None,
+    now: str | None,
+) -> None:
+    if arrive_by is not None:
+        raise _CliError("Use --arrive-by or --calendar, not both.")
+    if from_station is not None and origin is not None:
+        raise _CliError("Pass the origin as --from or as a station, not both.")
+    if to_station is not None and destination is not None:
+        raise _CliError("Pass the destination as --to or as a station, not both.")
+
+    origin_arg = from_station if from_station is not None else origin
+    destination_arg = to_station if to_station is not None else destination
+    origin_text, destination_text, coord = _resolve_places(
+        origin_arg, destination_arg, origin_lat, origin_lon
+    )
+    if dest_walk_min < 0:
+        raise _CliError("--dest-walk-min cannot be negative.")
+    if walk_min is not None and walk_min < 0:
+        raise _CliError("--walk-min cannot be negative.")
+
+    service_day = _parse_calendar_day(day)
+    cutoff = _calendar_cutoff(service_day, now)
+
+    try:
+        events = load_calendar(calendar)
+    except IcsError as exc:
+        raise _CliError(str(exc)) from exc
+
+    remaining = remaining_events(events, service_day, cutoff)
+    loaded, origin_query, resolved_walk, origin_distance_m = _load_and_resolve_origin(
+        feed,
+        origin_text,
+        coord,
+        walk_min,
+    )
+
+    try:
+        origin_stop = loaded.station_for(lookup_stop(loaded, origin_query))
+        destination_stop = loaded.station_for(
+            lookup_stop(loaded, destination_text)
+        )
+    except GtfsError as exc:
+        raise _CliError(str(exc)) from exc
+
+    items: list[tuple[CalendarEvent, LeaveByPlan | None, str | None]] = []
+    for event in remaining:
+        arrive_by_seconds = event_clock_seconds(event)
+        try:
+            plan = plan_leave_by(
+                loaded,
+                origin_query,
+                destination_text,
+                service_day,
+                arrive_by_seconds,
+                walk_min=resolved_walk,
+                dest_walk_min=dest_walk_min,
+            )
+        except NoItineraryError as exc:
+            items.append((event, None, str(exc)))
+            continue
+        except GtfsError as exc:
+            raise _CliError(str(exc)) from exc
+        items.append((event, plan, None))
+
+    if json_output:
+        typer.echo(
+            format_calendar_json(
+                service_day,
+                origin_stop,
+                destination_stop,
+                items,
+                loaded,
+                origin_query=origin_text,
+                destination_query=destination_text,
+                origin_distance_m=origin_distance_m,
+                walk_min=resolved_walk,
+                dest_walk_min=dest_walk_min,
+            ),
+            nl=False,
+        )
+        return
+
+    typer.echo(
+        format_calendar_text(
+            service_day, origin_stop, destination_stop, items
+        ),
+        nl=False,
+    )
+
+
+def _load_and_resolve_origin(
+    feed: str | None,
+    origin_text: str,
+    coord: tuple[float, float] | None,
+    walk_min: int | None,
+) -> tuple[Feed, str, int, float | None]:
+    feed_path = _resolve_feed_path(feed)
+    try:
+        loaded = load_feed(feed_path)
+    except GtfsLoadError as exc:
+        raise _CliError(str(exc)) from exc
+
+    origin_distance_m: float | None = None
+    origin_query = origin_text
+    resolved_walk = 0 if walk_min is None else walk_min
+
+    if coord is not None:
+        lat, lon = coord
+        try:
+            station, origin_distance_m = nearest_station(loaded, lat, lon)
+        except ValueError as exc:
+            raise _CliError(str(exc)) from exc
+        origin_query = station.stop_id
+        if walk_min is None:
+            resolved_walk = walk_minutes_for_distance(origin_distance_m)
+
+    return loaded, origin_query, resolved_walk, origin_distance_m
 
 
 def _resolve_places(
@@ -280,17 +468,26 @@ def _validate_coord(lat: float | None, lon: float | None) -> None:
         raise _CliError(f"Longitude {lon} is out of range.")
 
 
-def _parse_clock(value: str) -> int:
+def _parse_arrive_by(value: str) -> int:
+    return _parse_clock(value, flag="--arrive-by", allow_next_day=True)
+
+
+def _parse_clock(
+    value: str, *, flag: str, allow_next_day: bool = False
+) -> int:
     text = value.strip()
     parts = text.split(":")
     if len(parts) == 2:
         text = f"{parts[0]}:{parts[1]}:00"
     try:
-        return parse_gtfs_time(text)
+        seconds = parse_gtfs_time(text)
     except GtfsLoadError as exc:
         raise _CliError(
-            f"Invalid --arrive-by {value!r}. Use HH:MM or HH:MM:SS."
+            f"Invalid {flag} {value!r}. Use HH:MM or HH:MM:SS."
         ) from exc
+    if not allow_next_day and seconds >= 24 * 3600:
+        raise _CliError(f"Invalid {flag} {value!r}. Use HH:MM or HH:MM:SS.")
+    return seconds
 
 
 def _parse_day(value: str | None) -> date:
@@ -302,6 +499,21 @@ def _parse_day(value: str | None) -> date:
         raise _CliError(
             f"Invalid --date {value!r}. Use YYYY-MM-DD."
         ) from exc
+
+
+def _parse_calendar_day(value: str | None) -> date:
+    if value is None:
+        return datetime.now(LOCAL_TZ).date()
+    return _parse_day(value)
+
+
+def _calendar_cutoff(day: date, now: str | None) -> datetime:
+    if now is None:
+        return datetime.now(LOCAL_TZ)
+    seconds = _parse_clock(now, flag="--now")
+    hours, remainder = divmod(seconds, 3600)
+    minutes, secs = divmod(remainder, 60)
+    return combine_day_and_clock(day, time(hours, minutes, secs))
 
 
 def _resolve_feed_path(feed: str | None) -> Path:
