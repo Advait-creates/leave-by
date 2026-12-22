@@ -8,7 +8,9 @@ The package can load a GTFS directory or zip with a small standard-library parse
 
 Timetable helpers live in `leaveby.queries`. `active_service_ids` applies the weekly calendar and `calendar_dates.txt` exceptions. `departures_from` lists trains leaving a station, including its platform stops, after a service-day time. `itineraries_arriving_by` finds direct trips and one-transfer trips that reach a destination by a given time. Query times are seconds since the start of the service day, so values at or after `24:00:00` stay on that same day.
 
-A later milestone will add `leave-by fetch` to download a current zip. Class calendars and a local web view are also left for later.
+Calendar mode reads a local `.ics` file and prints a leave-by time for each remaining class. All-day events are skipped. Timed events may use UTC, `TZID=America/Los_Angeles`, or a floating local time, which is treated as Berkeley time.
+
+A later milestone will add `leave-by fetch` to download a current zip. A local web view is also left for later.
 
 ## Data source
 
@@ -61,11 +63,15 @@ leave-by DBRK RICH --arrive-by 15:20 --date 2026-12-21 --feed tests/fixtures/gtf
 leave-by berkeley richmond --arrive-by 15:20 --date 2026-12-21 --feed tests/fixtures/gtfs --walk-min 8
 leave-by 37.8715,-122.2681 RICH --arrive-by 15:20 --date 2026-12-21 --feed tests/fixtures/gtfs
 leave-by DBRK RICH --arrive-by 15:20 --date 2026-12-21 --feed tests/fixtures/gtfs --json
+
+leave-by --calendar tests/fixtures/classes.ics --from RICH --to DBRK --date 2026-12-21 --now 14:00 --feed tests/fixtures/gtfs
 ```
 
 `--date` defaults to today. `--walk-min` is the walk to the origin station. `--dest-walk-min` is the walk after leaving the destination station. If the origin is a coordinate and `--walk-min` is omitted, the walk time is estimated from the distance to the nearest station.
 
-Sample output for the fixture query above:
+In calendar mode, `--from` is the origin and `--to` is the campus stop. `--now HH:MM` sets the clock used to decide which classes are still remaining. If `--now` is omitted, the command uses the current time in America/Los_Angeles. When no classes remain, it prints `No remaining classes on YYYY-MM-DD.` and exits 0.
+
+Sample output for the arrive-by fixture query:
 
 ```
 Leave by 15:03 to reach Richmond by 15:20.
@@ -82,6 +88,20 @@ Backup if you miss this train
   15:12  Depart Downtown Berkeley on Red-N toward Richmond
   15:25  Arrive Richmond
   Arrive at destination 15:25 (5 min after 15:20)
+```
+
+Sample output for the calendar fixture query:
+
+```
+Remaining classes on 2026-12-21
+From: Richmond (RICH)
+To: Downtown Berkeley (DBRK)
+
+15:20  CS 61A Lecture
+  Leave by 14:51 to arrive by 15:20.
+
+16:10  Physics 7A, Discussion section 12
+  Leave by 14:51 to arrive by 16:10.
 ```
 
 If no itinerary arrives on time, or if a station, time, or feed path is invalid, the command prints a short error and exits with a non-zero status.
