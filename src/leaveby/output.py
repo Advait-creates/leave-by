@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from leaveby.gtfs import format_gtfs_time
+from leaveby.ics import LOCAL_TZ, CalendarEvent, event_clock_seconds
 from leaveby.models import Feed, Stop
 from leaveby.planner import LeaveByPlan
 from leaveby.queries import Itinerary, Leg
@@ -98,7 +99,28 @@ def format_plan_json(
     origin_distance_m: float | None = None,
 ) -> str:
     """Return a stable JSON document for the same plan."""
-    payload = {
+    payload = plan_payload(
+        plan,
+        feed,
+        day,
+        origin_query=origin_query,
+        destination_query=destination_query,
+        origin_distance_m=origin_distance_m,
+    )
+    return json.dumps(payload, indent=2, sort_keys=True) + "\n"
+
+
+def plan_payload(
+    plan: LeaveByPlan,
+    feed: Feed,
+    day: date,
+    *,
+    origin_query: str,
+    destination_query: str,
+    origin_distance_m: float | None = None,
+) -> dict[str, Any]:
+    """Return the JSON object used by arrive-by and calendar modes."""
+    return {
         "arrive_by": format_gtfs_time(plan.arrive_by_seconds),
         "backup": _backup_payload(plan, feed, origin_distance_m),
         "backup_note": (
@@ -128,11 +150,103 @@ def format_plan_json(
         ),
         "walk_min": plan.walk_min,
     }
-    return json.dumps(payload, indent=2, sort_keys=True) + "\n"
 
 
 def format_error_json(message: str) -> str:
     return json.dumps({"error": message}, indent=2, sort_keys=True) + "\n"
+
+
+def format_calendar_text(
+    day: date,
+    origin: Stop,
+    destination: Stop,
+    items: list[tuple[CalendarEvent, LeaveByPlan | None, str | None]],
+) -> str:
+    """Return remaining classes and a leave-by time for each one."""
+    if not items:
+        return f"No remaining classes on {day.isoformat()}.\n"
+
+    lines = [
+        f"Remaining classes on {day.isoformat()}",
+        f"From: {_station_label(origin)}",
+        f"To: {_station_label(destination)}",
+        "",
+    ]
+    for event, plan, error in items:
+        clock = format_clock(event_clock_seconds(event))
+        lines.append(f"{clock}  {event.summary}")
+        if plan is None:
+            lines.append(f"  {error or 'No itinerary arrives on time.'}")
+        else:
+            lines.append(
+                f"  Leave by {format_clock(plan.leave_by_seconds)} "
+                f"to arrive by {format_clock(plan.arrive_by_seconds)}."
+            )
+        lines.append("")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def format_calendar_json(
+    day: date,
+    origin: Stop,
+    destination: Stop,
+    items: list[tuple[CalendarEvent, LeaveByPlan | None, str | None]],
+    feed: Feed,
+    *,
+    origin_query: str,
+    destination_query: str,
+    origin_distance_m: float | None = None,
+    walk_min: int = 0,
+    dest_walk_min: int = 0,
+) -> str:
+    """Return remaining classes as JSON, reusing the arrive-by plan shape."""
+    events: list[dict[str, Any]] = []
+    for event, plan, error in items:
+        payload: dict[str, Any] = {
+            "end": _event_end_clock(event),
+            "start": format_gtfs_time(event_clock_seconds(event)),
+            "summary": event.summary,
+        }
+        if plan is None:
+            payload["error"] = error or "No itinerary arrives on time."
+            payload["leave_by"] = None
+            payload["plan"] = None
+        else:
+            nested = plan_payload(
+                plan,
+                feed,
+                day,
+                origin_query=origin_query,
+                destination_query=destination_query,
+                origin_distance_m=origin_distance_m,
+            )
+            payload["leave_by"] = nested["leave_by"]
+            payload["plan"] = nested
+        events.append(payload)
+
+    document: dict[str, Any] = {
+        "date": day.isoformat(),
+        "dest_walk_min": dest_walk_min,
+        "destination": _stop_payload(destination, destination_query),
+        "events": events,
+        "origin": _origin_payload(origin, origin_query, origin_distance_m),
+        "walk_min": walk_min,
+    }
+    if not items:
+        document["message"] = f"No remaining classes on {day.isoformat()}."
+    return json.dumps(document, indent=2, sort_keys=True) + "\n"
+
+
+def _event_end_clock(event: CalendarEvent) -> str | None:
+    if event.end is None or event.all_day:
+        return None
+    if not isinstance(event.end, datetime):
+        return None
+    local_end = event.end.astimezone(LOCAL_TZ)
+    return format_gtfs_time(
+        local_end.hour * 3600 + local_end.minute * 60 + local_end.second
+    )
+
 
 
 def _backup_payload(
