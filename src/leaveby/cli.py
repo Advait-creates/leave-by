@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-import os
+import sys
 from datetime import date, datetime, time
 from pathlib import Path
 
 import typer
 
 from leaveby import __version__
+from leaveby.feed import cached_feed_path, resolve_feed_path
+from leaveby.fetch import FetchError, fetch_feed
 from leaveby.geo import nearest_station, walk_minutes_for_distance
 from leaveby.gtfs import (
     GtfsError,
@@ -36,14 +38,16 @@ from leaveby.output import (
 )
 from leaveby.planner import LeaveByPlan, NoItineraryError, plan_leave_by
 
-FEED_ENV_VAR = "LEAVE_BY_FEED"
-DEFAULT_FEED_PATH = "gtfs"
-
 app = typer.Typer(
     add_completion=False,
     no_args_is_help=True,
     pretty_exceptions_enable=False,
     help="Find the latest BART departure that still gets you there on time.",
+)
+fetch_app = typer.Typer(
+    add_completion=False,
+    pretty_exceptions_enable=False,
+    help="Download the public BART GTFS zip into the local cache.",
 )
 
 
@@ -78,7 +82,8 @@ def main(
         None,
         "--feed",
         help=(
-            "GTFS directory or zip. Defaults to $LEAVE_BY_FEED, then ./gtfs."
+            "GTFS directory or zip. Defaults to $LEAVE_BY_FEED, then the "
+            "fetched cache, then the vendored fixture."
         ),
     ),
     walk_min: int | None = typer.Option(
@@ -134,7 +139,10 @@ def main(
         help="Show the version and exit.",
     ),
 ) -> None:
-    """Find the latest BART departure that still gets you there on time."""
+    """Find the latest BART departure that still gets you there on time.
+
+    Run leave-by fetch to download a current BART GTFS zip.
+    """
     if (
         origin is None
         and destination is None
@@ -188,6 +196,33 @@ def main(
         raise
     except _CliError as exc:
         _fail(exc.message, json_output=json_output, code=exc.code)
+
+
+@fetch_app.callback(invoke_without_command=True)
+def fetch(
+    output: str | None = typer.Option(
+        None,
+        "--output",
+        help="Where to save the zip. Defaults to the user cache directory.",
+    ),
+) -> None:
+    """Download the public BART GTFS zip into the local cache."""
+    destination = Path(output).expanduser() if output else cached_feed_path()
+    try:
+        saved = fetch_feed(destination)
+    except FetchError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
+    typer.echo(f"Saved BART GTFS feed to {saved}")
+
+
+def run() -> None:
+    """Console entry point. `leave-by fetch` is handled before the query CLI."""
+    argv = sys.argv[1:]
+    if argv and argv[0] == "fetch":
+        fetch_app(args=argv[1:], prog_name="leave-by fetch")
+        return
+    app()
 
 
 class _CliError(Exception):
@@ -379,7 +414,7 @@ def _load_and_resolve_origin(
     coord: tuple[float, float] | None,
     walk_min: int | None,
 ) -> tuple[Feed, str, int, float | None]:
-    feed_path = _resolve_feed_path(feed)
+    feed_path = resolve_feed_path(feed)
     try:
         loaded = load_feed(feed_path)
     except GtfsLoadError as exc:
@@ -514,15 +549,6 @@ def _calendar_cutoff(day: date, now: str | None) -> datetime:
     hours, remainder = divmod(seconds, 3600)
     minutes, secs = divmod(remainder, 60)
     return combine_day_and_clock(day, time(hours, minutes, secs))
-
-
-def _resolve_feed_path(feed: str | None) -> Path:
-    if feed:
-        return Path(feed).expanduser()
-    env_feed = os.environ.get(FEED_ENV_VAR)
-    if env_feed:
-        return Path(env_feed).expanduser()
-    return Path(DEFAULT_FEED_PATH)
 
 
 def _fail(message: str, *, json_output: bool, code: int) -> None:

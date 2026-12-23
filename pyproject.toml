@@ -19,10 +19,13 @@ dev = [
 ]
 
 [project.scripts]
-leave-by = "leaveby.cli:app"
+leave-by = "leaveby.cli:run"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+leaveby = ["fixtures/gtfs/*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

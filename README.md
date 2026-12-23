@@ -10,7 +10,18 @@ Timetable helpers live in `leaveby.queries`. `active_service_ids` applies the we
 
 Calendar mode reads a local `.ics` file and prints a leave-by time for each remaining class. All-day events are skipped. Timed events may use UTC, `TZID=America/Los_Angeles`, or a floating local time, which is treated as Berkeley time.
 
-A later milestone will add `leave-by fetch` to download a current zip. A local web view is also left for later.
+`leave-by fetch` downloads the public BART GTFS zip into a local cache. Normal commands stay offline and use a local snapshot.
+
+Feed lookup order:
+
+1. `--feed` if you pass it
+2. `LEAVE_BY_FEED` if that environment variable is set
+3. the zip saved by `leave-by fetch`, if it is present
+4. the vendored fixture packaged with leave-by
+
+The cache path is `$XDG_CACHE_HOME/leave-by/google_transit.zip`, or `~/.cache/leave-by/google_transit.zip` when `XDG_CACHE_HOME` is unset. `leave-by fetch --output PATH` writes somewhere else. The download goes to a temporary file and replaces the destination only after the file is a zip that contains the expected GTFS tables. If the download fails, the previous snapshot is left alone.
+
+Realtime GTFS-RT updates are not included. That is a follow-up. A local web view is also left for later.
 
 ## Data source
 
@@ -21,7 +32,7 @@ Schedules come from BART's public GTFS feed:
 
 Use of the feed follows the [BART Developer License Agreement](https://www.bart.gov/schedules/developers/developer-license-agreement). The data is provided as-is, BART can change or withdraw it, and official BART logos and the system map are not used here.
 
-Tests use a vendored snapshot under `tests/fixtures/gtfs/`. That fixture is a trimmed copy of the public feed: Downtown Berkeley (DBRK), MacArthur (MCAR), Embarcadero (EMBR), and Richmond (RICH), plus a small set of weekday trips that connect them. The full feed zip is not committed.
+Tests use a vendored snapshot under `tests/fixtures/gtfs/`. The same trimmed feed is packaged with leave-by so the CLI can run offline before you fetch. That fixture is a trimmed copy of the public feed: Downtown Berkeley (DBRK), MacArthur (MCAR), Embarcadero (EMBR), and Richmond (RICH), plus a small set of weekday trips that connect them. The full feed zip is not committed.
 
 The fixture weekday service is active on Monday through Friday from 2026-08-10 through 2027-01-08, except for the holiday removals listed in `calendar_dates.txt`. Monday 2026-12-21 is one known active weekday in that window.
 
@@ -53,11 +64,14 @@ CLI snapshot tests compare against golden files in `tests/snapshots/`. They set 
 
 ## CLI
 
-Pass `--feed` with a GTFS directory or zip, or set `LEAVE_BY_FEED`. If neither is set, the command looks for a `gtfs` directory in the current folder.
+Normal commands stay offline. Pass `--feed` with a GTFS directory or zip, or set `LEAVE_BY_FEED`. Otherwise the command uses the fetched cache if you have run `leave-by fetch`, then the vendored fixture.
 
 ```bash
 leave-by --help
 leave-by --version
+
+leave-by fetch
+leave-by fetch --output ./google_transit.zip
 
 leave-by DBRK RICH --arrive-by 15:20 --date 2026-12-21 --feed tests/fixtures/gtfs
 leave-by berkeley richmond --arrive-by 15:20 --date 2026-12-21 --feed tests/fixtures/gtfs --walk-min 8
