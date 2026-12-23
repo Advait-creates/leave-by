@@ -48,6 +48,7 @@ def test_help() -> None:
     assert "--version" in stdout
     assert "--arrive-by" in stdout
     assert "--json" in stdout
+    assert "leave-by fetch" in stdout
 
 
 def test_version() -> None:
