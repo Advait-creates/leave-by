@@ -240,6 +240,17 @@ def _read_zip(zip_path: Path) -> dict[str, list[dict[str, str]]]:
     return tables
 
 
+def zip_missing_required_files(zip_path: str | Path) -> list[str]:
+    """Return required GTFS filenames that are not present in a zip."""
+    with zipfile.ZipFile(zip_path) as archive:
+        names = archive.namelist()
+    return [
+        filename
+        for filename in REQUIRED_FILES
+        if _find_zip_member(names, filename) is None
+    ]
+
+
 def _find_zip_member(names: list[str], filename: str) -> str | None:
     matches = [
         name
