@@ -12,6 +12,29 @@ from leaveby.models import Feed, Stop
 from leaveby.planner import LeaveByPlan
 from leaveby.queries import Itinerary, Leg
 
+# --json field names. Keep these names stable; add fields instead of renaming.
+ARRIVE_BY_JSON_FIELDS = (
+    "arrive_by",
+    "backup",
+    "backup_note",
+    "date",
+    "dest_walk_min",
+    "destination",
+    "leave_by",
+    "origin",
+    "recommended",
+    "walk_min",
+)
+CALENDAR_JSON_FIELDS = (
+    "date",
+    "dest_walk_min",
+    "destination",
+    "events",
+    "origin",
+    "walk_min",
+)
+ERROR_JSON_FIELDS = ("error",)
+
 
 def format_clock(total_seconds: int) -> str:
     """Format seconds since service-day start as HH:MM."""
@@ -200,6 +223,35 @@ def format_calendar_json(
     dest_walk_min: int = 0,
 ) -> str:
     """Return remaining classes as JSON, reusing the arrive-by plan shape."""
+    document = calendar_payload(
+        day,
+        origin,
+        destination,
+        items,
+        feed,
+        origin_query=origin_query,
+        destination_query=destination_query,
+        origin_distance_m=origin_distance_m,
+        walk_min=walk_min,
+        dest_walk_min=dest_walk_min,
+    )
+    return json.dumps(document, indent=2, sort_keys=True) + "\n"
+
+
+def calendar_payload(
+    day: date,
+    origin: Stop,
+    destination: Stop,
+    items: list[tuple[CalendarEvent, LeaveByPlan | None, str | None]],
+    feed: Feed,
+    *,
+    origin_query: str,
+    destination_query: str,
+    origin_distance_m: float | None = None,
+    walk_min: int = 0,
+    dest_walk_min: int = 0,
+) -> dict[str, Any]:
+    """Return the JSON object used by calendar mode."""
     events: list[dict[str, Any]] = []
     for event, plan, error in items:
         payload: dict[str, Any] = {
@@ -234,7 +286,7 @@ def format_calendar_json(
     }
     if not items:
         document["message"] = f"No remaining classes on {day.isoformat()}."
-    return json.dumps(document, indent=2, sort_keys=True) + "\n"
+    return document
 
 
 def _event_end_clock(event: CalendarEvent) -> str | None:

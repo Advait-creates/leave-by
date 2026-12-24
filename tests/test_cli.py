@@ -49,6 +49,13 @@ def test_help() -> None:
     assert "--arrive-by" in stdout
     assert "--json" in stdout
     assert "leave-by fetch" in stdout
+    assert "leave-by serve" in stdout
+    assert "Examples:" in stdout
+    assert "leave-by DBRK RICH --arrive-by 15:20" in stdout
+    assert "37.8715,-122.2681 RICH" in stdout
+    assert "--origin-lat 37.8715 --origin-lon -122.2681" in stdout
+    assert "--json" in stdout
+    assert "--calendar tests/fixtures/classes.ics" in stdout
 
 
 def test_version() -> None:
@@ -318,7 +325,7 @@ def test_default_date_uses_today(monkeypatch: pytest.MonkeyPatch) -> None:
         def today(cls) -> date:
             return date(2026, 12, 21)
 
-    monkeypatch.setattr("leaveby.cli.date", FrozenDate)
+    monkeypatch.setattr("leaveby.service.date", FrozenDate)
     result = _invoke(
         ["DBRK", "RICH", "--arrive-by", "15:20", "--feed", FEED]
     )

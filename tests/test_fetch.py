@@ -70,6 +70,9 @@ def test_fetch_help() -> None:
     stdout = plain_text(result.stdout)
     assert result.exit_code == 0
     assert "--output" in stdout
+    assert "Examples:" in stdout
+    assert "leave-by fetch" in stdout
+    assert "leave-by fetch --output ./google_transit.zip" in stdout
 
 
 def test_run_dispatches_fetch(
